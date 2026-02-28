@@ -1,0 +1,4 @@
+com\hms\pojo\entity\UserBodyMetrics.class
+com\hms\pojo\entity\BaseEntity.class
+com\hms\pojo\entity\Sample.class
+com\hms\pojo\entity\User.class

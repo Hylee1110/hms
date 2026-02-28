@@ -1,0 +1,11 @@
+# 开发环境：使用 H2 内存数据库，无需安装 MySQL 即可启动
+spring:
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:hms;DB_CLOSE_DELAY=-1;MODE=MySQL;DATABASE_TO_LOWER_NAMES=true
+    username: sa
+    password:
+
+  h2:
+    console:
+      enabled: true

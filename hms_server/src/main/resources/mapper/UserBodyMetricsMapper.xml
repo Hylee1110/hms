@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hms.server.mapper.UserBodyMetricsMapper">
+
+    <resultMap id="BaseResultMap" type="com.hms.pojo.entity.UserBodyMetrics">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="height" property="height"/>
+        <result column="weight" property="weight"/>
+        <result column="bmi" property="bmi"/>
+        <result column="standard_weight" property="standardWeight"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, user_id, height, weight, bmi, standard_weight, created_at, updated_at
+    </sql>
+
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_body_metrics
+        WHERE user_id = #{userId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_body_metrics (user_id, height, weight, bmi, standard_weight)
+        VALUES (#{userId}, #{height}, #{weight}, #{bmi}, #{standardWeight})
+    </insert>
+
+    <update id="updateByUserId">
+        UPDATE user_body_metrics
+        <set>
+            <if test="height != null">height = #{height},</if>
+            <if test="weight != null">weight = #{weight},</if>
+            <if test="bmi != null">bmi = #{bmi},</if>
+            <if test="standardWeight != null">standard_weight = #{standardWeight},</if>
+        </set>
+        WHERE user_id = #{userId}
+    </update>
+
+    <update id="deleteByUserId">
+        DELETE FROM user_body_metrics WHERE user_id = #{userId}
+    </update>
+</mapper>
+
