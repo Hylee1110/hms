@@ -6,6 +6,8 @@
         <id column="user_id" property="userId"/>
         <result column="username" property="username"/>
         <result column="password" property="password"/>
+        <result column="role" property="role"/>
+        <result column="status" property="status"/>
         <result column="real_name" property="realName"/>
         <result column="id_card" property="idCard"/>
         <result column="age" property="age"/>
@@ -15,7 +17,7 @@
     </resultMap>
 
     <sql id="Base_Column_List">
-        user_id, username, password, real_name, id_card, age, gender, register_time, update_time
+        user_id, username, password, role, status, real_name, id_card, age, gender, register_time, update_time
     </sql>
 
     <select id="selectByUsername" resultMap="BaseResultMap">
@@ -33,9 +35,24 @@
         FROM users WHERE id_card = #{idCard}
     </select>
 
+    <select id="selectNormalUserListByKeyword" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM users
+        <where>
+            role = 0
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    username LIKE CONCAT('%', #{keyword}, '%')
+                    OR real_name LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY user_id DESC
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="userId">
-        INSERT INTO users (username, password, real_name, id_card, age, gender, register_time)
-        VALUES (#{username}, #{password}, #{realName}, #{idCard}, #{age}, #{gender}, #{registerTime})
+        INSERT INTO users (username, password, role, status, real_name, id_card, age, gender, register_time)
+        VALUES (#{username}, #{password}, #{role}, #{status}, #{realName}, #{idCard}, #{age}, #{gender}, #{registerTime})
     </insert>
 
     <update id="updateById">
@@ -51,5 +68,17 @@
 
     <update id="updatePassword">
         UPDATE users SET password = #{password} WHERE user_id = #{userId}
+    </update>
+
+    <update id="updateRoleAndStatus">
+        UPDATE users
+        SET role = #{role}, status = #{status}
+        WHERE user_id = #{userId}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE users
+        SET status = #{status}
+        WHERE user_id = #{userId}
     </update>
 </mapper>

@@ -1,1 +1,0 @@
-import{l as e}from"./index-MpVTw-AU.js";function t(){return e.get("/users/profile")}function u(r){return e.put("/users/profile",r)}function o(r){return e.put("/users/password",r)}export{o as c,t as g,u};

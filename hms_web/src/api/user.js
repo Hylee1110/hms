@@ -11,3 +11,11 @@ export function updateProfile(data) {
 export function changePassword(data) {
   return request.put('/users/password', data)
 }
+
+export function adminListUsers(keyword) {
+  return request.get('/users/admin/list', { params: { keyword } })
+}
+
+export function adminUpdateUserStatus(userId, status) {
+  return request.put(`/users/admin/${userId}/status`, { status })
+}

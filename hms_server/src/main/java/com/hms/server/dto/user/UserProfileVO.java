@@ -28,6 +28,16 @@ public class UserProfileVO {
     @JsonProperty("id_card")
     private String idCard;
 
+    private Integer role;
+
+    @JsonProperty("role_text")
+    private String roleText;
+
+    private Integer status;
+
+    @JsonProperty("status_text")
+    private String statusText;
+
     private Integer age;
     private Integer gender;
 

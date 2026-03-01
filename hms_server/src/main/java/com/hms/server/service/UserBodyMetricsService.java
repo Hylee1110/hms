@@ -21,6 +21,7 @@ import java.math.RoundingMode;
 public class UserBodyMetricsService {
 
     private final UserBodyMetricsMapper metricsMapper;
+    private final UserService userService;
 
     public BodyMetricsVO getByUserId(Long userId) {
         UserBodyMetrics metrics = metricsMapper.selectByUserId(userId);
@@ -32,6 +33,7 @@ public class UserBodyMetricsService {
 
     @Transactional(rollbackFor = Exception.class)
     public BodyMetricsVO create(Long userId, CreateBodyMetricsRequest req) {
+        userService.assertUserCanModify(userId.intValue());
         UserBodyMetrics exist = metricsMapper.selectByUserId(userId);
         if (exist != null) {
             throw new UserService.BusinessException(409, MessageConstants.BODY_METRICS_EXISTS);
@@ -47,6 +49,7 @@ public class UserBodyMetricsService {
 
     @Transactional(rollbackFor = Exception.class)
     public BodyMetricsVO update(Long userId, UpdateBodyMetricsRequest req) {
+        userService.assertUserCanModify(userId.intValue());
         if (req.getHeight() == null && req.getWeight() == null) {
             throw new UserService.BusinessException(400, MessageConstants.AT_LEAST_ONE_FIELD);
         }
@@ -67,6 +70,7 @@ public class UserBodyMetricsService {
 
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long userId) {
+        userService.assertUserCanModify(userId.intValue());
         UserBodyMetrics metrics = metricsMapper.selectByUserId(userId);
         if (metrics == null) {
             throw new UserService.BusinessException(404, MessageConstants.BODY_METRICS_NOT_FOUND);

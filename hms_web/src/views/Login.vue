@@ -1,30 +1,32 @@
 <template>
   <div class="page">
     <div class="card form-card">
-      <h1>登录</h1>
+      <h1>Login</h1>
       <form @submit.prevent="onSubmit">
         <div class="field">
-          <label>用户名</label>
-          <input v-model="form.username" type="text" placeholder="4-32位字母数字下划线" required />
+          <label>Username</label>
+          <input v-model="form.username" type="text" placeholder="4-32 chars" required />
         </div>
         <div class="field">
-          <label>密码</label>
-          <input v-model="form.password" type="password" placeholder="6-20位" required />
+          <label>Password</label>
+          <input v-model="form.password" type="password" placeholder="6-20 chars" required />
         </div>
         <p v-if="error" class="error-msg">{{ error }}</p>
-        <button type="submit" class="btn primary" :disabled="loading">登录</button>
+        <button type="submit" class="btn primary" :disabled="loading">Login</button>
       </form>
       <p class="link">
-        <router-link to="/register">没有账号？去注册</router-link>
+        <router-link to="/register">No account? Register</router-link>
       </p>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { login } from '../api/auth'
+import { getProfile } from '../api/user'
+import { setCurrentUserInfo } from '../api/request'
 
 const router = useRouter()
 const route = useRoute()
@@ -32,15 +34,51 @@ const loading = ref(false)
 const error = ref('')
 const form = reactive({ username: '', password: '' })
 
+function toNum(v) {
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
 async function onSubmit() {
   error.value = ''
   loading.value = true
   try {
-    await login(form)
-    const redirect = route.query.redirect || '/body-metrics'
+    const loginRes = await login(form)
+    let user = loginRes?.data?.user || {}
+
+    let role = toNum(user.role)
+    let status = toNum(user.status)
+
+    // Fallback: if login payload misses role/status, load profile once.
+    if (role == null || status == null) {
+      const profileRes = await getProfile()
+      const p = profileRes?.data || {}
+      user = {
+        user_id: p.user_id,
+        username: p.username,
+        role: p.role,
+        role_text: p.role_text,
+        status: p.status,
+        status_text: p.status_text,
+      }
+      setCurrentUserInfo(user)
+      role = toNum(user.role)
+      status = toNum(user.status)
+    }
+
+    if (status === 1) {
+      window.alert('Account status is abnormal: read-only mode enabled.')
+    }
+
+    if (role === 1) {
+      router.push({ name: 'AdminUsers' })
+      return
+    }
+
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/body-metrics'
     router.push(redirect)
   } catch (e) {
-    error.value = e.message || '登录失败'
+    error.value = e.message || 'Login failed'
   } finally {
     loading.value = false
   }

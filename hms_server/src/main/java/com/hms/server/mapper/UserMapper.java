@@ -3,6 +3,7 @@ package com.hms.server.mapper;
 import com.hms.pojo.entity.User;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import java.util.List;
 
 /**
  * 用户 Mapper
@@ -21,4 +22,14 @@ public interface UserMapper {
     int updateById(User user);
 
     int updatePassword(@Param("userId") Integer userId, @Param("password") String password);
+
+    int updateRoleAndStatus(
+            @Param("userId") Integer userId,
+            @Param("role") Integer role,
+            @Param("status") Integer status
+    );
+
+    List<User> selectNormalUserListByKeyword(@Param("keyword") String keyword);
+
+    int updateStatus(@Param("userId") Integer userId, @Param("status") Integer status);
 }

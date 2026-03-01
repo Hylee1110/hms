@@ -7,49 +7,39 @@ import com.hms.server.dto.auth.LoginResult;
 import com.hms.server.dto.auth.LoginUserInfo;
 import com.hms.server.dto.auth.RegisterRequest;
 import com.hms.server.dto.user.UpdateProfileRequest;
+import com.hms.server.dto.user.UserAdminVO;
 import com.hms.server.dto.user.UserProfileVO;
 import com.hms.server.mapper.UserMapper;
 import com.hms.server.util.IdCardUtil;
 import com.hms.server.util.JwtUtil;
+import com.hms.server.util.PasswordUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 
 /**
- * 用户服务：注册、登录、个人信息、修改密码
+ * User service for registration, login and profile operations.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserService {
 
+    public static final int ROLE_NORMAL_USER = 0;
+    public static final int ROLE_ADMIN = 1;
+
+    public static final int STATUS_NORMAL = 0;
+    public static final int STATUS_ABNORMAL = 1;
+    public static final int STATUS_DISABLED = 2;
+
     private final UserMapper userMapper;
     private final JwtUtil jwtUtil;
 
-    private static String md5(String input) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("MD5");
-            byte[] bytes = md.digest(input.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (byte b : bytes) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException("MD5 not available", e);
-        }
-    }
-
-    /**
-     * 注册：校验用户名唯一，MD5 存密码，根据身份证计算年龄性别
-     */
     @Transactional(rollbackFor = Exception.class)
     public UserProfileVO register(RegisterRequest req) {
         User exist = userMapper.selectByUsername(req.getUsername());
@@ -62,68 +52,64 @@ public class UserService {
                 throw new BusinessException(409, MessageConstants.ID_CARD_EXISTS);
             }
         }
+
         User user = new User();
         user.setUsername(req.getUsername().trim());
-        user.setPassword(md5(req.getPassword()));
-        // 填入真实姓名、身份证（输入值）
+        user.setPassword(PasswordUtil.md5(req.getPassword()));
+        user.setRole(ROLE_NORMAL_USER);
+        user.setStatus(STATUS_NORMAL);
+
         user.setRealName(req.getRealName() != null && !req.getRealName().isBlank() ? req.getRealName().trim() : null);
         String idCard = req.getIdCard() != null && !req.getIdCard().isBlank() ? req.getIdCard().trim() : null;
         user.setIdCard(idCard);
-        // 根据身份证号填入年龄、性别
         if (idCard != null) {
             user.setAge(IdCardUtil.calcAge(idCard));
             user.setGender(IdCardUtil.parseGender(idCard));
         }
-        // 注册时间：当前时间
+
         user.setRegisterTime(LocalDateTime.now());
         userMapper.insert(user);
         return toProfileVO(user, true);
     }
 
-    /**
-     * 登录：校验密码，返回 JWT 和用户简要信息
-     */
     public LoginResult login(LoginRequest req) {
         User user = userMapper.selectByUsername(req.getUsername().trim());
-        if (user == null || !Objects.equals(user.getPassword(), md5(req.getPassword()))) {
+        if (user == null || !Objects.equals(user.getPassword(), PasswordUtil.md5(req.getPassword()))) {
             throw new BusinessException(401, MessageConstants.USERNAME_OR_PASSWORD_ERROR);
         }
+
+        Integer status = user.getStatus();
+        if (Objects.equals(status, STATUS_DISABLED)) {
+            throw new BusinessException(403, MessageConstants.ACCOUNT_DISABLED);
+        }
+        if (!Objects.equals(status, STATUS_NORMAL) && !Objects.equals(status, STATUS_ABNORMAL)) {
+            throw new BusinessException(403, MessageConstants.ACCOUNT_STATUS_INVALID);
+        }
+
         String token = jwtUtil.generateToken(user.getUserId());
         return LoginResult.builder()
                 .accessToken(token)
                 .tokenType("Bearer")
                 .expiresIn(jwtUtil.getExpireSeconds())
-                .user(LoginUserInfo.builder()
-                        .userId(user.getUserId())
-                        .username(user.getUsername())
-                        .build())
+                .user(toLoginUserInfo(user))
                 .build();
     }
 
-    /**
-     * 获取当前用户个人信息（需认证）
-     */
     public UserProfileVO getProfile(Integer userId) {
-        User user = userMapper.selectByUserId(userId);
-        if (user == null) {
-            throw new BusinessException(404, MessageConstants.USER_NOT_FOUND);
-        }
+        User user = requireUser(userId);
         return toProfileVO(user, true);
     }
 
-    /**
-     * 修改个人信息（需认证），身份证修改后重新计算年龄性别
-     */
     @Transactional(rollbackFor = Exception.class)
     public UserProfileVO updateProfile(Integer userId, UpdateProfileRequest req) {
         if ((req.getRealName() == null || req.getRealName().isBlank())
                 && (req.getIdCard() == null || req.getIdCard().isBlank())) {
             throw new BusinessException(400, MessageConstants.AT_LEAST_ONE_FIELD);
         }
-        User user = userMapper.selectByUserId(userId);
-        if (user == null) {
-            throw new BusinessException(404, MessageConstants.USER_NOT_FOUND);
-        }
+
+        User user = requireUser(userId);
+        assertUserCanModify(user);
+
         if (req.getRealName() != null && !req.getRealName().isBlank()) {
             user.setRealName(req.getRealName().trim());
         }
@@ -132,37 +118,128 @@ public class UserService {
             user.setAge(IdCardUtil.calcAge(user.getIdCard()));
             user.setGender(IdCardUtil.parseGender(user.getIdCard()));
         }
+
         userMapper.updateById(user);
-        user = userMapper.selectByUserId(userId);
+        user = requireUser(userId);
         return toProfileVO(user, false);
     }
 
-    /**
-     * 修改密码（需认证）
-     */
     @Transactional(rollbackFor = Exception.class)
     public void changePassword(Integer userId, String oldPassword, String newPassword) {
         if (oldPassword.equals(newPassword)) {
             throw new BusinessException(400, MessageConstants.NEW_PASSWORD_SAME_AS_OLD);
         }
+
+        User user = requireUser(userId);
+        assertUserCanModify(user);
+
+        if (!Objects.equals(user.getPassword(), PasswordUtil.md5(oldPassword))) {
+            throw new BusinessException(422, MessageConstants.OLD_PASSWORD_ERROR);
+        }
+
+        userMapper.updatePassword(userId, PasswordUtil.md5(newPassword));
+    }
+
+    public void assertUserCanModify(Integer userId) {
+        assertUserCanModify(requireUser(userId));
+    }
+
+    public void assertAdmin(Integer userId) {
+        User operator = requireUser(userId);
+        if (!Objects.equals(operator.getRole(), ROLE_ADMIN)) {
+            throw new BusinessException(403, MessageConstants.ADMIN_REQUIRED);
+        }
+    }
+
+    public List<UserAdminVO> adminListUsers(Integer operatorId, String keyword) {
+        assertAdmin(operatorId);
+        String safeKeyword = keyword == null ? null : keyword.trim();
+        if (safeKeyword != null && safeKeyword.isEmpty()) {
+            safeKeyword = null;
+        }
+        return userMapper.selectNormalUserListByKeyword(safeKeyword)
+                .stream()
+                .map(this::toAdminVO)
+                .toList();
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void adminUpdateUserStatus(Integer operatorId, Integer targetUserId, Integer status) {
+        User operator = requireUser(operatorId);
+        if (!Objects.equals(operator.getRole(), ROLE_ADMIN)) {
+            throw new BusinessException(403, MessageConstants.ADMIN_REQUIRED);
+        }
+        assertUserCanModify(operator);
+        if (status == null || status < STATUS_NORMAL || status > STATUS_DISABLED) {
+            throw new BusinessException(400, MessageConstants.PARAM_ERROR);
+        }
+        User target = requireUser(targetUserId);
+        if (!Objects.equals(target.getRole(), ROLE_NORMAL_USER)) {
+            throw new BusinessException(400, "Only normal users can be managed");
+        }
+        if (Objects.equals(target.getStatus(), status)) {
+            return;
+        }
+        userMapper.updateStatus(targetUserId, status);
+    }
+
+    private void assertUserCanModify(User user) {
+        if (!Objects.equals(user.getStatus(), STATUS_NORMAL)) {
+            throw new BusinessException(403, MessageConstants.ACCOUNT_READ_ONLY);
+        }
+    }
+
+    private User requireUser(Integer userId) {
         User user = userMapper.selectByUserId(userId);
         if (user == null) {
             throw new BusinessException(404, MessageConstants.USER_NOT_FOUND);
         }
-        if (!Objects.equals(user.getPassword(), md5(oldPassword))) {
-            throw new BusinessException(422, MessageConstants.OLD_PASSWORD_ERROR);
-        }
-        userMapper.updatePassword(userId, md5(newPassword));
+        return user;
+    }
+
+    private LoginUserInfo toLoginUserInfo(User user) {
+        return LoginUserInfo.builder()
+                .userId(user.getUserId())
+                .username(user.getUsername())
+                .role(user.getRole())
+                .roleText(toRoleText(user.getRole()))
+                .status(user.getStatus())
+                .statusText(toStatusText(user.getStatus()))
+                .build();
+    }
+
+    private UserAdminVO toAdminVO(User user) {
+        String idCardMasked = user.getIdCard() != null ? IdCardUtil.mask(user.getIdCard()) : null;
+        String genderText = user.getGender() == null ? null : (user.getGender() == 1 ? "Male" : "Female");
+        return UserAdminVO.builder()
+                .userId(user.getUserId())
+                .username(user.getUsername())
+                .realName(user.getRealName())
+                .idCard(idCardMasked)
+                .age(user.getAge())
+                .gender(user.getGender())
+                .genderText(genderText)
+                .role(user.getRole())
+                .roleText(toRoleText(user.getRole()))
+                .status(user.getStatus())
+                .statusText(toStatusText(user.getStatus()))
+                .registerTime(user.getRegisterTime())
+                .updateTime(user.getUpdateTime())
+                .build();
     }
 
     private UserProfileVO toProfileVO(User user, boolean includeRegisterTime) {
         String idCardMasked = user.getIdCard() != null ? IdCardUtil.mask(user.getIdCard()) : null;
-        String genderText = user.getGender() == null ? null : (user.getGender() == 1 ? "男" : "女");
+        String genderText = user.getGender() == null ? null : (user.getGender() == 1 ? "Male" : "Female");
         UserProfileVO vo = UserProfileVO.builder()
                 .userId(user.getUserId())
                 .username(user.getUsername())
                 .realName(user.getRealName())
                 .idCard(idCardMasked)
+                .role(user.getRole())
+                .roleText(toRoleText(user.getRole()))
+                .status(user.getStatus())
+                .statusText(toStatusText(user.getStatus()))
                 .age(user.getAge())
                 .gender(user.getGender())
                 .genderText(genderText)
@@ -173,8 +250,27 @@ public class UserService {
         }
         return vo;
     }
+    private String toRoleText(Integer role) {
+        if (Objects.equals(role, ROLE_ADMIN)) {
+            return "Admin";
+        }
+        return "User";
+    }
 
-    /** 业务异常（带 HTTP 业务码） */
+    private String toStatusText(Integer status) {
+        if (Objects.equals(status, STATUS_NORMAL)) {
+            return "Normal";
+        }
+        if (Objects.equals(status, STATUS_ABNORMAL)) {
+            return "Abnormal";
+        }
+        if (Objects.equals(status, STATUS_DISABLED)) {
+            return "Disabled";
+        }
+        return "Unknown";
+    }
+
+    /** Business exception with HTTP business code. */
     public static class BusinessException extends RuntimeException {
         private final int code;
 

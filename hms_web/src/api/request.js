@@ -9,6 +9,13 @@ const request = axios.create({
 
 const TOKEN_KEY = 'hms_token'
 const USER_ID_KEY = 'hms_user_id'
+const USER_INFO_KEY = 'hms_user_info'
+
+function toNullableNumber(v) {
+  if (v == null || v === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY)
@@ -29,6 +36,44 @@ export function getCurrentUserId() {
   return v ? Number(v) : null
 }
 
+export function setCurrentUserInfo(user) {
+  if (user) {
+    const normalized = {
+      ...user,
+      user_id: toNullableNumber(user.user_id),
+      role: toNullableNumber(user.role),
+      status: toNullableNumber(user.status),
+    }
+    localStorage.setItem(USER_INFO_KEY, JSON.stringify(normalized))
+    if (normalized.user_id != null) {
+      setCurrentUserId(normalized.user_id)
+    }
+  } else {
+    localStorage.removeItem(USER_INFO_KEY)
+    setCurrentUserId(null)
+  }
+}
+
+export function getCurrentUserInfo() {
+  const raw = localStorage.getItem(USER_INFO_KEY)
+  if (!raw) return null
+  try {
+    return JSON.parse(raw)
+  } catch (_e) {
+    return null
+  }
+}
+
+export function getCurrentUserRole() {
+  const user = getCurrentUserInfo()
+  return toNullableNumber(user?.role)
+}
+
+export function getCurrentUserStatus() {
+  const user = getCurrentUserInfo()
+  return toNullableNumber(user?.status)
+}
+
 request.interceptors.request.use((config) => {
   const token = getToken()
   if (token) config.headers.Authorization = `Bearer ${token}`
@@ -40,6 +85,7 @@ request.interceptors.response.use(
   (err) => {
     if (err.response?.status === 401) {
       setToken(null)
+      setCurrentUserInfo(null)
       router.push({ name: 'Login' })
     }
     const data = err.response?.data

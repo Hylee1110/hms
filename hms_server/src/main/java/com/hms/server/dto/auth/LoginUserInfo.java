@@ -19,4 +19,14 @@ public class LoginUserInfo {
     private Integer userId;
 
     private String username;
+
+    private Integer role;
+
+    @JsonProperty("role_text")
+    private String roleText;
+
+    private Integer status;
+
+    @JsonProperty("status_text")
+    private String statusText;
 }

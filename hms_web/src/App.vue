@@ -4,10 +4,15 @@
       <h1>HMS - 健康管理系统</h1>
       <nav class="nav">
         <template v-if="token">
-          <router-link to="/body-metrics">身体指标</router-link>
-          <router-link to="/heart-stream">心率实时流</router-link>
-          <router-link to="/profile">个人中心</router-link>
-          <router-link to="/password">修改密码</router-link>
+          <template v-if="isAdmin">
+            <router-link to="/admin/users">用户列表</router-link>
+          </template>
+          <template v-else>
+            <router-link to="/body-metrics">身体指标</router-link>
+            <router-link to="/heart-stream">心率实时流</router-link>
+            <router-link to="/profile">个人中心</router-link>
+            <router-link to="/password">修改密码</router-link>
+          </template>
           <a href="#" @click.prevent="handleLogout">退出登录</a>
         </template>
         <template v-else>
@@ -16,6 +21,7 @@
         </template>
       </nav>
     </header>
+
     <main class="main">
       <router-view />
     </main>
@@ -23,21 +29,30 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { getToken } from './api/request'
+import { getCurrentUserInfo, getToken, setCurrentUserInfo, setToken } from './api/request'
 
 const router = useRouter()
 const route = useRoute()
-const token = ref(getToken())
 
-watch(() => route.path, () => {
-  token.value = getToken()
-}, { immediate: true })
+const token = ref(getToken())
+const userInfo = ref(getCurrentUserInfo())
+
+const isAdmin = computed(() => userInfo.value?.role === 1)
+
+watch(
+  () => route.path,
+  () => {
+    token.value = getToken()
+    userInfo.value = getCurrentUserInfo()
+  },
+  { immediate: true }
+)
 
 function handleLogout() {
-  token.value = null
-  localStorage.removeItem('hms_token')
+  setToken(null)
+  setCurrentUserInfo(null)
   router.push({ name: 'Login' })
 }
 </script>
@@ -50,7 +65,7 @@ body {
   min-height: 100vh;
   color: #e8e8e8;
 }
-.app { max-width: 720px; margin: 0 auto; padding: 0 1rem 2rem; }
+.app { max-width: 1080px; margin: 0 auto; padding: 0 1rem 2rem; }
 .header {
   display: flex;
   justify-content: space-between;
@@ -59,7 +74,7 @@ body {
   border-bottom: 1px solid rgba(255,255,255,0.1);
 }
 .header h1 { font-size: 1.25rem; font-weight: 600; }
-.nav { display: flex; gap: 1rem; }
+.nav { display: flex; gap: 1rem; flex-wrap: wrap; }
 .nav a { color: #94a3b8; text-decoration: none; }
 .nav a:hover, .nav a.router-link-active { color: #60a5fa; }
 .main { padding-top: 1rem; }
