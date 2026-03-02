@@ -7,6 +7,7 @@ const routes = [
   { path: '/register', name: 'Register', component: () => import('../views/Register.vue'), meta: { guest: true } },
   { path: '/body-metrics', name: 'BodyMetrics', component: () => import('../views/BodyMetrics.vue'), meta: { auth: true } },
   { path: '/heart-stream', name: 'HeartRateStream', component: () => import('../views/HeartRateStream.vue'), meta: { auth: true } },
+  { path: '/health-daily', name: 'HealthDaily', component: () => import('../views/HealthDaily.vue'), meta: { auth: true } },
   { path: '/profile', name: 'Profile', component: () => import('../views/Profile.vue'), meta: { auth: true } },
   { path: '/password', name: 'ChangePassword', component: () => import('../views/ChangePassword.vue'), meta: { auth: true } },
   { path: '/admin/users', name: 'AdminUsers', component: () => import('../views/AdminUsers.vue'), meta: { auth: true, admin: true } },

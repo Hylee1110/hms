@@ -1,11 +1,9 @@
 <template>
   <div class="page">
     <div class="card">
-      <h1>心率实时流</h1>
+      <h1>Heart Rate Stream</h1>
 
-      <section v-if="loading" class="section">
-        加载中...
-      </section>
+      <section v-if="loading" class="section">Loading...</section>
 
       <section v-else class="section">
         <div class="headline">
@@ -14,28 +12,32 @@
         </div>
 
         <div class="metrics">
-          <div class="row"><span class="label">步数</span><span>{{ stepsText }}</span></div>
-          <div class="row"><span class="label">热量</span><span>{{ caloriesText }}</span></div>
-          <div class="row"><span class="label">距离</span><span>{{ distanceText }}</span></div>
-          <div class="row"><span class="label">设备</span><span>{{ deviceText }}</span></div>
-          <div class="row"><span class="label">采集时间</span><span>{{ timestampText }}</span></div>
-          <div class="row"><span class="label">接收时间</span><span>{{ receivedAtText }}</span></div>
-          <div class="row"><span class="label">更新次数</span><span>{{ updateCount }}</span></div>
-          <div class="row"><span class="label">来源</span><span>{{ sourceText }}</span></div>
-          <div class="row"><span class="label">序号</span><span>{{ seqText }}</span></div>
-          <div class="row"><span class="label">已接入</span><span>{{ ingestedText }}</span></div>
+          <div class="row"><span class="label">Steps</span><span>{{ stepsText }}</span></div>
+          <div class="row"><span class="label">Calories</span><span>{{ caloriesText }}</span></div>
+          <div class="row"><span class="label">Distance</span><span>{{ distanceText }}</span></div>
+          <div class="row"><span class="label">Stress</span><span>{{ stressText }}</span></div>
+          <div class="row"><span class="label">Resting HR</span><span>{{ restingHeartRateText }}</span></div>
+          <div class="row"><span class="label">Body Battery</span><span>{{ bodyBatteryText }}</span></div>
+          <div class="row"><span class="label">Sleep Total</span><span>{{ sleepDurationText }}</span></div>
+          <div class="row"><span class="label">Device</span><span>{{ deviceText }}</span></div>
+          <div class="row"><span class="label">Timestamp</span><span>{{ timestampText }}</span></div>
+          <div class="row"><span class="label">Received At</span><span>{{ receivedAtText }}</span></div>
+          <div class="row"><span class="label">Updates</span><span>{{ updateCount }}</span></div>
+          <div class="row"><span class="label">Source</span><span>{{ sourceText }}</span></div>
+          <div class="row"><span class="label">Seq</span><span>{{ seqText }}</span></div>
+          <div class="row"><span class="label">Ingested</span><span>{{ ingestedText }}</span></div>
         </div>
 
         <p v-if="error" class="error-msg">{{ error }}</p>
 
         <div class="btn-row">
           <button type="button" class="btn primary" :disabled="loading" @click="reloadNow">
-            刷新
+            Refresh
           </button>
         </div>
 
-        <pre class="raw">原始数据: {{ rawPayloadText }}</pre>
-        <div class="debug">调试信息: {{ debugText }}</div>
+        <pre class="raw">Raw Query: {{ rawPayloadText }}</pre>
+        <div class="debug">Debug: {{ debugText }}</div>
       </section>
     </div>
   </div>
@@ -54,16 +56,20 @@ import {
 
 const loading = ref(true)
 const error = ref('')
-const statusText = ref('连接中...')
+const statusText = ref('Connecting...')
 const sseConnected = ref(false)
 const updateCount = ref(0)
 const debugText = ref('--')
 const data = ref({
   heartRate: 0,
+  restingHeartRate: null,
+  stressLevel: null,
+  bodyBattery: null,
+  sleepDuration: null,
   steps: 0,
   calories: 0,
   distanceCm: 0,
-  device: '未知设备',
+  device: 'Unknown Device',
   timestamp: 0,
   receivedAt: 0,
   rawQuery: {},
@@ -98,10 +104,14 @@ function normalizePayload(payload) {
   const incoming = payload || {}
   return {
     heartRate: Math.floor(asSafeNumber(incoming.heartRate)),
+    restingHeartRate: incoming.restingHeartRate == null ? null : Math.floor(asSafeNumber(incoming.restingHeartRate)),
+    stressLevel: incoming.stressLevel == null ? null : Math.floor(asSafeNumber(incoming.stressLevel)),
+    bodyBattery: incoming.bodyBattery == null ? null : Math.floor(asSafeNumber(incoming.bodyBattery)),
+    sleepDuration: incoming.sleepDuration == null ? null : Math.floor(asSafeNumber(incoming.sleepDuration)),
     steps: Math.floor(asSafeNumber(incoming.steps)),
     calories: Math.floor(asSafeNumber(incoming.calories)),
     distanceCm: Math.floor(asSafeNumber(incoming.distanceCm)),
-    device: incoming.device || '未知设备',
+    device: incoming.device || 'Unknown Device',
     timestamp: Math.floor(asSafeNumber(incoming.timestamp)),
     receivedAt: Math.floor(asSafeNumber(incoming.receivedAt)),
     rawQuery: incoming.rawQuery || {},
@@ -130,7 +140,7 @@ async function loadDebug() {
     const debug = await getHeartStreamDebugState()
     debugText.value = `base=${getHeartStreamActiveBaseUrl()}, ingest=${debug.ingestCount || 0}, sseClients=${debug.sseClientCount || 0}, lastPath=${debug.lastRequestPath || '--'}`
   } catch (_) {
-    debugText.value = '不可用'
+    debugText.value = 'Unavailable'
   }
 }
 
@@ -141,19 +151,19 @@ function connectEvents() {
   const bindSse = () => {
     const baseUrl = candidates[candidateIndex]
     if (!baseUrl) {
-      statusText.value = 'SSE 连接失败，已启用轮询兜底'
+      statusText.value = 'SSE failed, polling only'
       sseConnected.value = false
       return
     }
 
     setHeartStreamActiveBaseUrl(baseUrl)
-    statusText.value = `连接中... (${baseUrl})`
+    statusText.value = `Connecting... (${baseUrl})`
     eventSource = createHeartStreamEventSource()
     let opened = false
 
     eventSource.onopen = () => {
       opened = true
-      statusText.value = '已连接（SSE）'
+      statusText.value = 'Connected (SSE)'
       sseConnected.value = true
     }
 
@@ -184,7 +194,7 @@ function connectEvents() {
         bindSse()
         return
       }
-      statusText.value = 'SSE 不稳定，已启用轮询兜底'
+      statusText.value = 'SSE unstable, polling fallback'
     }
   }
 
@@ -210,7 +220,7 @@ async function reloadNow() {
     await loadLatest(false)
     await loadDebug()
   } catch (e) {
-    error.value = e.message || '刷新流数据失败'
+    error.value = e.message || 'Refresh failed'
   }
 }
 
@@ -218,12 +228,16 @@ const heartRateText = computed(() => (data.value.heartRate > 0 ? String(data.val
 const stepsText = computed(() => String(data.value.steps || 0))
 const caloriesText = computed(() => `${data.value.calories || 0} kcal`)
 const distanceText = computed(() => formatDistanceKm(data.value.distanceCm))
+const stressText = computed(() => (data.value.stressLevel == null ? '--' : String(data.value.stressLevel)))
+const restingHeartRateText = computed(() => (data.value.restingHeartRate == null ? '--' : `${data.value.restingHeartRate} bpm`))
+const bodyBatteryText = computed(() => (data.value.bodyBattery == null ? '--' : String(data.value.bodyBattery)))
+const sleepDurationText = computed(() => (data.value.sleepDuration == null ? '--' : `${data.value.sleepDuration} min`))
 const deviceText = computed(() => data.value.device || '--')
 const timestampText = computed(() => formatUnixSeconds(data.value.timestamp))
 const receivedAtText = computed(() => formatDateMs(data.value.receivedAt))
 const sourceText = computed(() => data.value.rawQuery.source || '--')
 const seqText = computed(() => data.value.rawQuery.seq || '--')
-const ingestedText = computed(() => (data.value.receivedAt > 0 ? '是' : '否'))
+const ingestedText = computed(() => (data.value.receivedAt > 0 ? 'Yes' : 'No'))
 const rawPayloadText = computed(() => JSON.stringify(data.value.rawQuery || {}, null, 2))
 
 onMounted(async () => {
@@ -234,8 +248,8 @@ onMounted(async () => {
     await loadLatest(false)
     await loadDebug()
   } catch (e) {
-    error.value = e.message || '加载流数据失败'
-    statusText.value = '连接失败'
+    error.value = e.message || 'Load failed'
+    statusText.value = 'Connect failed'
   } finally {
     loading.value = false
   }

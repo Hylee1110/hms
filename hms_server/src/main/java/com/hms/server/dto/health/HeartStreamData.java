@@ -13,7 +13,14 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 public class HeartStreamData {
+    private Integer userId;
     private Integer heartRate;
+    private Integer avgHeartRate;
+    private Integer restingHeartRate;
+    private Integer maxHeartRate;
+    private Integer stressLevel;
+    private Integer bodyBattery;
+    private Integer sleepDuration;
     private Integer steps;
     private Integer calories;
     private Integer distanceCm;
@@ -24,7 +31,14 @@ public class HeartStreamData {
 
     public static HeartStreamData initial() {
         return HeartStreamData.builder()
+                .userId(null)
                 .heartRate(0)
+                .avgHeartRate(0)
+                .restingHeartRate(null)
+                .maxHeartRate(0)
+                .stressLevel(null)
+                .bodyBattery(null)
+                .sleepDuration(null)
                 .steps(0)
                 .calories(0)
                 .distanceCm(0)
@@ -35,4 +49,3 @@ public class HeartStreamData {
                 .build();
     }
 }
-

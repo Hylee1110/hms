@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hms.server.mapper.HealthDailyMapper">
+
+    <resultMap id="BaseResultMap" type="com.hms.pojo.entity.HealthDaily">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="record_date" property="recordDate"/>
+        <result column="avg_heart_rate" property="avgHeartRate"/>
+        <result column="resting_heart_rate" property="restingHeartRate"/>
+        <result column="max_heart_rate" property="maxHeartRate"/>
+        <result column="stress_level" property="stressLevel"/>
+        <result column="body_battery" property="bodyBattery"/>
+        <result column="sleep_duration" property="sleepDuration"/>
+        <result column="deep_sleep" property="deepSleep"/>
+        <result column="light_sleep" property="lightSleep"/>
+        <result column="rem_sleep" property="remSleep"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, user_id, record_date, avg_heart_rate, resting_heart_rate, max_heart_rate,
+        stress_level, body_battery, sleep_duration, deep_sleep, light_sleep, rem_sleep
+    </sql>
+
+    <select id="selectByUserAndDate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM health_daily
+        WHERE user_id = #{userId}
+          AND record_date = #{recordDate}
+    </select>
+
+    <select id="selectRecentByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM health_daily
+        WHERE user_id = #{userId}
+        ORDER BY record_date DESC
+        LIMIT #{limit}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO health_daily (
+            user_id, record_date,
+            avg_heart_rate, resting_heart_rate, max_heart_rate,
+            stress_level, body_battery,
+            sleep_duration, deep_sleep, light_sleep, rem_sleep
+        )
+        VALUES (
+            #{userId}, #{recordDate},
+            #{avgHeartRate}, #{restingHeartRate}, #{maxHeartRate},
+            #{stressLevel}, #{bodyBattery},
+            #{sleepDuration}, #{deepSleep}, #{lightSleep}, #{remSleep}
+        )
+    </insert>
+
+    <update id="updateByUserAndDate">
+        UPDATE health_daily
+        <set>
+            <if test="avgHeartRate != null">avg_heart_rate = #{avgHeartRate},</if>
+            <if test="restingHeartRate != null">resting_heart_rate = #{restingHeartRate},</if>
+            <if test="maxHeartRate != null">max_heart_rate = #{maxHeartRate},</if>
+            <if test="stressLevel != null">stress_level = #{stressLevel},</if>
+            <if test="bodyBattery != null">body_battery = #{bodyBattery},</if>
+            <if test="sleepDuration != null">sleep_duration = #{sleepDuration},</if>
+            <if test="deepSleep != null">deep_sleep = #{deepSleep},</if>
+            <if test="lightSleep != null">light_sleep = #{lightSleep},</if>
+            <if test="remSleep != null">rem_sleep = #{remSleep},</if>
+        </set>
+        WHERE user_id = #{userId}
+          AND record_date = #{recordDate}
+    </update>
+</mapper>

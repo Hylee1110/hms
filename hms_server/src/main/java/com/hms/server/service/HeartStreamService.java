@@ -1,6 +1,7 @@
 package com.hms.server.service;
 
 import com.hms.server.dto.health.HeartStreamData;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -18,7 +19,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class HeartStreamService {
+
+    private final HealthDailyService healthDailyService;
 
     private final AtomicReference<HeartStreamData> latestData = new AtomicReference<>(HeartStreamData.initial());
     private final Set<SseEmitter> sseClients = ConcurrentHashMap.newKeySet();
@@ -87,9 +91,53 @@ public class HeartStreamService {
             rawQuery.put(entry.getKey(), entry.getValue());
         }
 
+        Integer userId = null;
+        if (queryParams.containsKey("userId")) {
+            userId = parseOptionalPositiveInt(queryParams.get("userId"));
+            if (userId == null) {
+                return IngestResult.error("Invalid userId");
+            }
+        }
+
         Integer heartRate = parseRequiredNonNegativeInt(queryParams.get("heartRate"));
         if (heartRate == null) {
             return IngestResult.error("Invalid heartRate");
+        }
+
+        Integer avgHeartRate = parseOptionalNonNegativeInt(queryParams.get("avgHeartRate"));
+        if (queryParams.containsKey("avgHeartRate") && avgHeartRate == null) {
+            return IngestResult.error("Invalid avgHeartRate");
+        }
+        if (avgHeartRate == null) {
+            avgHeartRate = heartRate;
+        }
+
+        Integer restingHeartRate = parseOptionalNonNegativeInt(queryParams.get("restingHeartRate"));
+        if (queryParams.containsKey("restingHeartRate") && restingHeartRate == null) {
+            return IngestResult.error("Invalid restingHeartRate");
+        }
+
+        Integer maxHeartRate = parseOptionalNonNegativeInt(queryParams.get("maxHeartRate"));
+        if (queryParams.containsKey("maxHeartRate") && maxHeartRate == null) {
+            return IngestResult.error("Invalid maxHeartRate");
+        }
+        if (maxHeartRate == null || maxHeartRate < heartRate) {
+            maxHeartRate = heartRate;
+        }
+
+        Integer stressLevel = parseOptionalNonNegativeInt(queryParams.get("stressLevel"));
+        if (queryParams.containsKey("stressLevel") && stressLevel == null) {
+            return IngestResult.error("Invalid stressLevel");
+        }
+
+        Integer bodyBattery = parseOptionalNonNegativeInt(queryParams.get("bodyBattery"));
+        if (queryParams.containsKey("bodyBattery") && bodyBattery == null) {
+            return IngestResult.error("Invalid bodyBattery");
+        }
+
+        Integer sleepDuration = parseOptionalNonNegativeInt(queryParams.get("sleepDuration"));
+        if (queryParams.containsKey("sleepDuration") && sleepDuration == null) {
+            return IngestResult.error("Invalid sleepDuration");
         }
 
         int steps = parseNonNegativeInt(queryParams.get("steps"));
@@ -108,7 +156,14 @@ public class HeartStreamService {
 
         long receivedAt = System.currentTimeMillis();
         HeartStreamData next = HeartStreamData.builder()
+                .userId(userId)
                 .heartRate(heartRate)
+                .avgHeartRate(avgHeartRate)
+                .restingHeartRate(restingHeartRate)
+                .maxHeartRate(maxHeartRate)
+                .stressLevel(stressLevel)
+                .bodyBattery(bodyBattery)
+                .sleepDuration(sleepDuration)
                 .steps(steps)
                 .calories(calories)
                 .distanceCm(distanceCm)
@@ -121,9 +176,13 @@ public class HeartStreamService {
         latestData.set(next);
         ingestCount.incrementAndGet();
         lastIngestAt.set(receivedAt);
+        healthDailyService.upsertFromStream(next);
 
-        log.info("[INGEST] heartRate={} steps={} calories={} distanceCm={} device={} timestamp={} receivedAt={}",
-                next.getHeartRate(), next.getSteps(), next.getCalories(), next.getDistanceCm(),
+        log.info("[INGEST] userId={} heartRate={} avgHeartRate={} maxHeartRate={} stressLevel={} bodyBattery={} " +
+                        "steps={} calories={} distanceCm={} device={} timestamp={} receivedAt={}",
+                next.getUserId(), next.getHeartRate(), next.getAvgHeartRate(), next.getMaxHeartRate(),
+                next.getStressLevel(), next.getBodyBattery(),
+                next.getSteps(), next.getCalories(), next.getDistanceCm(),
                 next.getDevice(), next.getTimestamp(), next.getReceivedAt());
 
         broadcastUpdate(next);
@@ -217,6 +276,29 @@ public class HeartStreamService {
         }
     }
 
+    private Integer parseOptionalNonNegativeInt(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            double number = Double.parseDouble(value);
+            if (!Double.isFinite(number) || number < 0) {
+                return null;
+            }
+            return (int) Math.floor(number);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private Integer parseOptionalPositiveInt(String value) {
+        Integer number = parseOptionalNonNegativeInt(value);
+        if (number == null || number <= 0) {
+            return null;
+        }
+        return number;
+    }
+
     private Long parsePositiveLong(String value) {
         if (value == null) {
             return null;
@@ -246,4 +328,3 @@ public class HeartStreamService {
         }
     }
 }
-

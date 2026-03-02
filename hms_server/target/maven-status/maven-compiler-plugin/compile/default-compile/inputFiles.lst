@@ -10,9 +10,11 @@ D:\Code\hms\hms_server\src\main\java\com\hms\server\filter\JwtAuthFilter.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\util\JwtUtil.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\controller\HealthController.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\dto\body\UpdateBodyMetricsRequest.java
+D:\Code\hms\hms_server\src\main\java\com\hms\server\service\HealthDailyService.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\config\UserDataInitializer.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\mapper\UserMapper.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\dto\body\BodyMetricsVO.java
+D:\Code\hms\hms_server\src\main\java\com\hms\server\mapper\HealthDailyMapper.java
 D:\Code\hms\hms_server\src\main\java\com\hms\HmsApplication.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\config\WebMvcConfig.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\dto\auth\LoginResult.java
@@ -27,7 +29,9 @@ D:\Code\hms\hms_server\src\main\java\com\hms\server\mapper\SampleMapper.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\controller\UserBodyMetricsController.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\util\PasswordUtil.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\dto\user\UserProfileVO.java
+D:\Code\hms\hms_server\src\main\java\com\hms\server\dto\health\HealthDailyVO.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\mapper\UserBodyMetricsMapper.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\service\UserService.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\dto\auth\RegisterRequest.java
 D:\Code\hms\hms_server\src\main\java\com\hms\server\config\FilterConfig.java
+D:\Code\hms\hms_server\src\main\java\com\hms\server\controller\HealthDailyController.java

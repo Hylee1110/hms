@@ -1,23 +1,24 @@
-<template>
+﻿<template>
   <div class="app">
     <header class="header">
-      <h1>HMS - 健康管理系统</h1>
+      <h1>HMS - Health Management System</h1>
       <nav class="nav">
         <template v-if="token">
           <template v-if="isAdmin">
-            <router-link to="/admin/users">用户列表</router-link>
+            <router-link to="/admin/users">Users</router-link>
           </template>
           <template v-else>
-            <router-link to="/body-metrics">身体指标</router-link>
-            <router-link to="/heart-stream">心率实时流</router-link>
-            <router-link to="/profile">个人中心</router-link>
-            <router-link to="/password">修改密码</router-link>
+            <router-link to="/body-metrics">Body Metrics</router-link>
+            <router-link to="/heart-stream">Heart Stream</router-link>
+            <router-link to="/health-daily">Daily Health</router-link>
+            <router-link to="/profile">Profile</router-link>
+            <router-link to="/password">Password</router-link>
           </template>
-          <a href="#" @click.prevent="handleLogout">退出登录</a>
+          <a href="#" @click.prevent="handleLogout">Logout</a>
         </template>
         <template v-else>
-          <router-link to="/login">登录</router-link>
-          <router-link to="/register">注册</router-link>
+          <router-link to="/login">Login</router-link>
+          <router-link to="/register">Register</router-link>
         </template>
       </nav>
     </header>

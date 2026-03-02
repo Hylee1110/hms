@@ -1,0 +1,1 @@
+import{l as r}from"./index-DQlz8K2D.js";function u(){return r.get("/users/profile")}function a(s){return r.put("/users/profile",s)}function n(s){return r.put("/users/password",s)}function i(s){return r.get("/users/admin/list",{params:{keyword:s}})}function o(s,t){return r.put(`/users/admin/${s}/status`,{status:t})}export{i as a,o as b,n as c,u as g,a as u};
